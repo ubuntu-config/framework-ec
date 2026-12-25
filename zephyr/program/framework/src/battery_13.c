@@ -27,7 +27,6 @@ enum battery_trip_point_state_t {
 	BATTERY_TRIP_POINT_DISCHARGE  = BIT(0),
 	BATTERY_TRIP_POINT_CHARGE     = BIT(1),
 	BATTERY_TRIP_POINT_FULL       = BIT(2),
-	BATTERY_TRIP_POINT_WAIT_EVENT = BIT(3),
 };
 
 uint32_t get_system_percentage(void)
@@ -53,7 +52,6 @@ void battery_trip_point(struct charge_state_data *curr_batt)
 
 	static int old_btp;
 	static uint8_t btp_status;
-	static uint64_t btp_timer;
 
 	/* If EC reads the remaining capacity fail, don't process the BTP flow */
 	if ((curr_batt->batt.flags & BATT_FLAG_BAD_REMAINING_CAPACITY))
@@ -69,13 +67,6 @@ void battery_trip_point(struct charge_state_data *curr_batt)
 	if (old_btp != curr_btp) {
 		btp_status = 0;
 		old_btp = curr_btp;
-	} else if ((old_btp == curr_btp) &&
-		(btp_status & BATTERY_TRIP_POINT_WAIT_EVENT)) {
-		/* wait btp update if the btp event has sent */
-		if (get_time().val < btp_timer)
-			return;
-
-		btp_status &= ~BATTERY_TRIP_POINT_WAIT_EVENT;
 	}
 
 	/* check the next BTP event is over or down */
@@ -100,24 +91,26 @@ void battery_trip_point(struct charge_state_data *curr_batt)
 	 * Battery is full (BIT 2)
 	 * System will update the btp value to zero when the battery RSOC is 100%.
 	 * so EC needs to update the btp value when the battery RSOC is discharged to 99%
+	 *
+	 * The trip point stays set after an event, and the system does not have to
+	 * set it again. Clearing the status makes the next call select the direction
+	 * in which the remaining capacity has to cross the trip point next. While the
+	 * remaining capacity is equal to the trip point, no direction is selected.
 	 */
 	if ((btp_status & BATTERY_TRIP_POINT_DISCHARGE) &&
 		(curr_remaining <= old_btp)) {
 		CPRINTS("discharging btp");
-		btp_status |= BATTERY_TRIP_POINT_WAIT_EVENT;
-		btp_timer = get_time().val + 1 * SECOND;
+		btp_status = 0;
 		host_set_single_event(EC_HOST_EVENT_BATT_BTP);
 	} else if ((btp_status & BATTERY_TRIP_POINT_CHARGE) &&
 		(curr_remaining >= old_btp)) {
 		CPRINTS("charging btp");
-		btp_status |= BATTERY_TRIP_POINT_WAIT_EVENT;
-		btp_timer = get_time().val + 1 * SECOND;
+		btp_status = 0;
 		host_set_single_event(EC_HOST_EVENT_BATT_BTP);
 	} else if ((btp_status & BATTERY_TRIP_POINT_FULL) &&
 		(curr_batt->batt.state_of_charge <= 99)) {
 		CPRINTS("workaround btp");
-		btp_status |= BATTERY_TRIP_POINT_WAIT_EVENT;
-		btp_timer = get_time().val + 1 * SECOND;
+		btp_status = 0;
 		host_set_single_event(EC_HOST_EVENT_BATT_BTP);
 	}
 }
