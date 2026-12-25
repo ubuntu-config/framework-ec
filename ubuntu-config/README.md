@@ -16,8 +16,8 @@ mirrors from [Framework's EC repository](https://github.com/FrameworkComputer/Em
 ## Contents
 
 - [Changes](#changes): what the branch ubuntu-config changes in Framework's release 4.0.2.
-  - [Fixes](#fixes): the AC state, a lost temperature sensor, the charge sustainer, Linux's charge thresholds, UCSI,
-    and Framework's own fixes after 4.0.2.
+  - [Fixes](#fixes): the AC state, a lost temperature sensor, the charge sustainer, Linux's charge thresholds, the
+    battery trip point, UCSI, and Framework's own fixes after 4.0.2.
   - [Additions](#additions): the fan's duty cycle and control, and the battery's temperature, for Linux.
   - [Preferences](#preferences): no active discharge, and a quieter EC console.
   - [Test repairs](#test-repairs): the EC's test suites build and pass with Framework's code.
@@ -51,6 +51,12 @@ What the branch ubuntu-config changes in Framework's release 4.0.2, `git log fdb
   ([SoftwareFirmwareIssueTracker issue 85](https://github.com/FrameworkComputer/SoftwareFirmwareIssueTracker/issues/85)).
   With the limit in the BIOS at 100%, the firmware cleared the charge sustainer every second, which removed the
   thresholds set from Linux. It now clears it once, when the limit changes to 100%.
+- **The laptop stays in deep sleep when the charge passes the battery trip point**. Linux sets the ACPI battery trip
+  point once, to about 10% of the battery's capacity, and the EC sent its event every second for as long as the charge
+  stayed past it, and in the same way after a full battery dropped to 99%. While the laptop was suspended, each event
+  woke the processor before it could return to deep sleep, so a laptop which started below 10% and then charged past
+  it stayed awake for the rest of the suspend. The EC now sends one event each time the charge reaches or crosses the
+  trip point.
 - **The UCSI error status is read from the right byte**
   ([issue 89](https://github.com/FrameworkComputer/EmbeddedController/issues/89)).
 - **The USB-C ports keep working after a jump or an EC reset**. An image which started with the laptop off after a
