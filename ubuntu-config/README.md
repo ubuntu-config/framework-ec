@@ -51,7 +51,8 @@ What the branch ubuntu-config changes in Framework's release 4.0.2, `git log fdb
   ([SoftwareFirmwareIssueTracker issue 85](https://github.com/FrameworkComputer/SoftwareFirmwareIssueTracker/issues/85)).
   With the limit in the BIOS at 100%, the firmware cleared the charge sustainer every second, which removed the
   thresholds set from Linux. It now clears it once, when the limit changes to 100%.
-- **The laptop stays in deep sleep when the charge passes the battery trip point**. Linux sets the ACPI battery trip
+- **The laptop stays in deep sleep when the charge passes the battery trip point**
+  ([issue 113](https://github.com/FrameworkComputer/EmbeddedController/issues/113)). Linux sets the ACPI battery trip
   point once, to about 10% of the battery's capacity, and the EC sent its event every second for as long as the charge
   stayed past it, and in the same way after a full battery dropped to 99%. While the laptop was suspended, each event
   woke the processor before it could return to deep sleep, so a laptop which started below 10% and then charged past
